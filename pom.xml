@@ -5,7 +5,7 @@
   <version>1.2.8</version>
   <name>Java Model</name>
   <description>Java Model</description>
-  <url>https://github.com/litongjava/java-model</url>
+  <url>https://github.com/io-nexus/java-model</url>
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <java.version>1.8</java.version>
@@ -54,9 +54,9 @@
   </developers>
 
   <scm>
-    <connection>scm:git:git@github.com:litongjava/java-model.git</connection>
-    <developerConnection>scm:git:git@github.com:litongjava/java-model.git</developerConnection>
-    <url>git@github.com:litongjava/java-model.git</url>
+    <connection>scm:git:git@github.com:io-nexus/java-model.git</connection>
+    <developerConnection>scm:git:git@github.com:io-nexus/java-model.git</developerConnection>
+    <url>git@github.com:io-nexus/java-model.git</url>
   </scm>
 
   <distributionManagement>
