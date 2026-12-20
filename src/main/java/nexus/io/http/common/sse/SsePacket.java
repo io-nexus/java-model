@@ -2,20 +2,22 @@ package nexus.io.http.common.sse;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 
 import nexus.io.http.common.HttpResponsePacket;
 
 public class SsePacket extends HttpResponsePacket {
   private static final byte[] CRLF = { 13, 10 };
+  private static final byte[] LF = { 10 };
+  public enum LineEnding { CRLF, LF }
 
   private static final byte[] idBytes = { 105, 100, 58 };
   private static final byte[] eventBytes = { 101, 118, 101, 110, 116, 58 };
   private static final byte[] dataBytes = { 100, 97, 116, 97, 58 };
 
   private static final long serialVersionUID = 1L;
-  private Charset charset = StandardCharsets.UTF_8;
+  private LineEnding ending = LineEnding.CRLF;
+  private boolean multiline;
 
   private Long eventId;
   private String event;
@@ -57,8 +59,7 @@ public class SsePacket extends HttpResponsePacket {
   }
 
   public SsePacket(String event, String data) {
-    this.event = event;
-    this.data = data.getBytes();
+    this(event, data.getBytes(StandardCharsets.UTF_8));
   }
 
   public SsePacket(byte[] data) {
@@ -66,7 +67,7 @@ public class SsePacket extends HttpResponsePacket {
   }
 
   public SsePacket(String data) {
-    this.data = data.getBytes();
+    this(null, data);
   }
 
   public SsePacket() {
@@ -92,56 +93,46 @@ public class SsePacket extends HttpResponsePacket {
     return this;
   }
 
+  public SsePacket lineEnding(LineEnding ending) {
+    this.ending = ending;
+    return this;
+  }
+
+  /** Prefix each logical line with data:, retaining empty lines. Default: raw data bytes. */
+  public SsePacket multiline(boolean multiline) {
+    this.multiline = multiline;
+    return this;
+  }
+
   @Override
   public ByteBuffer toByteBuffer(ByteOrder byteOrder) {
-    ByteBuffer buffer = ByteBuffer.allocate(calculateBufferSize());
-    buffer.order(byteOrder);
-
-    // Add id
-    if (eventId != null) {
-      buffer.put(idBytes);
-      buffer.put(eventId.toString().getBytes(charset)).put(CRLF);
-    }
-
-    // Add event
-    if (event != null) {
-      buffer.put(eventBytes).put(event.getBytes(charset)).put(CRLF);
-    }
-
-    // Add data
-    if (data != null) {
-      buffer.put(dataBytes);
-      buffer.put(data);
-      buffer.put(CRLF);
-
-    }
-
-    buffer.put(CRLF);
-    buffer.flip();
+    byte[] eol = ending == LineEnding.LF ? LF : CRLF;
+    byte[] id = eventId == null ? null : eventId.toString().getBytes(StandardCharsets.UTF_8);
+    byte[] name = event == null ? null : event.getBytes(StandardCharsets.UTF_8);
+    int size = eol.length;
+    if (id != null) size += idBytes.length + id.length + eol.length;
+    if (name != null) size += eventBytes.length + name.length + eol.length;
+    if (data != null) size += writeData(null, eol);
+    ByteBuffer buffer = ByteBuffer.allocate(size).order(byteOrder);
+    if (id != null) buffer.put(idBytes).put(id).put(eol);
+    if (name != null) buffer.put(eventBytes).put(name).put(eol);
+    if (data != null) writeData(buffer, eol);
+    buffer.put(eol).flip();
     return buffer;
   }
 
-  private int calculateBufferSize() {
+  // A null target measures the exact wire size using the same line boundaries.
+  private int writeData(ByteBuffer target, byte[] eol) {
     int size = 0;
-
-    // id
-    if (eventId != null) {
-      size += 3 + eventId.toString().getBytes(charset).length + 2;
+    int start = 0;
+    while (start <= data.length) {
+      int end = multiline ? start : data.length;
+      while (end < data.length && data[end] != '\r' && data[end] != '\n') end++;
+      size += dataBytes.length + end - start + eol.length;
+      if (target != null) target.put(dataBytes).put(data, start, end - start).put(eol);
+      start = end + 1;
+      if (start < data.length && data[end] == '\r' && data[start] == '\n') start++;
     }
-
-    // event
-    if (event != null) {
-      size += 6 + event.toString().getBytes(charset).length + 2;
-    }
-
-    // data
-    if (data != null) {
-      size += 5 + 2 + data.length;
-    }
-
-    // Add extra newline
-    size += CRLF.length;
-
     return size;
   }
 }
